@@ -1,0 +1,55 @@
+name: Reusable Gemini Notebook Sync
+
+on:
+  workflow_call:
+    inputs:
+      full_sync:
+        required: false
+        type: boolean
+        default: false
+      config_path:
+        required: false
+        type: string
+        default: ".gemini/notebook-sync.json"
+    secrets:
+      GAS_WEBAPP_URL:
+        required: true
+      GAS_SYNC_TOKEN:
+        required: true
+
+concurrency:
+  group: sync-gemini-notebook-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout shared sync script
+        uses: actions/checkout@v4
+        with:
+          repository: hide77777/notebook-sync
+          path: .notebook-sync-tool
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run sync
+        env:
+          GAS_WEBAPP_URL: ${{ secrets.GAS_WEBAPP_URL }}
+          GAS_SYNC_TOKEN: ${{ secrets.GAS_SYNC_TOKEN }}
+          SYNC_CONFIG_PATH: ${{ inputs.config_path }}
+          SYNC_MODE: ${{ inputs.full_sync && 'full' || 'auto' }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: python .notebook-sync-tool/scripts/sync_notebook.py
